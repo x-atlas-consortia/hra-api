@@ -95,6 +95,31 @@ function formatDonor(donor, portal) {
   };
 }
 
+/**
+ * Normalize ccf_annotations to an array of IRI strings. Some RUI locations have
+ * an empty object (or a single string) here, which produces invalid RDF downstream.
+ * Removes the key entirely if there are no valid annotations.
+ */
+export function cleanCcfAnnotations(spatialEntity) {
+  const annotations = spatialEntity.ccf_annotations;
+  if (annotations === undefined || Array.isArray(annotations)) {
+    return spatialEntity;
+  }
+  let iris = [];
+  if (typeof annotations === 'string') {
+    iris = [annotations];
+  } else if (annotations && typeof annotations === 'object') {
+    iris = Object.values(annotations);
+  }
+  iris = iris.filter((iri) => typeof iri === 'string' && iri.trim().length > 0);
+  if (iris.length > 0) {
+    spatialEntity.ccf_annotations = iris;
+  } else {
+    delete spatialEntity.ccf_annotations;
+  }
+  return spatialEntity;
+}
+
 function formatRuiLocation(data, donor) {
   let spatialEntity;
   let ruiLocation = data.rui_location;
@@ -113,6 +138,7 @@ function formatRuiLocation(data, donor) {
     ruiLocation['@context'] = 'https://hubmapconsortium.github.io/ccf-ontology/ccf-context.jsonld';
   }
   if (spatialEntity) {
+    cleanCcfAnnotations(spatialEntity);
     const target = get(spatialEntity, ['placement', 'target']) ?? '';
 
     // If a donor sex has not been set, determine it via the reference organ
